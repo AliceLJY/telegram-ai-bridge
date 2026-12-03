@@ -17,6 +17,7 @@
 //   - Peer 熔断（peer-health.js）
 
 import { IdempotencyStore, createFingerprint } from "./idempotency.js";
+import { REPLAY_WINDOW_SECONDS } from "./envelope.js";
 
 export class LoopGuard {
   constructor(config = {}) {
@@ -25,7 +26,7 @@ export class LoopGuard {
     this.maxResponsesPerWindow = config.maxResponsesPerWindow ?? 3;
     this.windowMs = config.windowMs ?? 300_000;
 
-    this.idempotency = new IdempotencyStore({ defaultTtlSeconds: 300 });
+    this.idempotency = new IdempotencyStore({ defaultTtlSeconds: REPLAY_WINDOW_SECONDS });
     this.idempotency.startCleanup();
 
     // chatId -> lastResponseTs

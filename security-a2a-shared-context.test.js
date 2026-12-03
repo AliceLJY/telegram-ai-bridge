@@ -49,22 +49,22 @@ describe("validateEnvelope", () => {
     expect(validateEnvelope(env({ content: "中".repeat(400) }), { maxPayloadBytes: limit })?.code).toBe("PAYLOAD_TOO_LARGE");
   });
 
-  // 疑似 bug：只挡了 generation >= 2，负数照收。发一个 generation=-50 的包，防死循环的代际计数就形同虚设。
-  test.failing("负数或小数的代际计数应当拒收", () => {
+  // 曾经的 bug（已修）：只挡了 generation >= 2，负数照收。发一个 generation=-50 的包，防死循环的代际计数就形同虚设。
+  test("负数或小数的代际计数应当拒收", () => {
     expect(validateEnvelope(env({ generation: -50 }))?.code).toBe("GENERATION_LIMIT");
     expect(validateEnvelope(env({ generation: 0.5 }))?.code).toBe("GENERATION_LIMIT");
   });
 
-  // 疑似 bug：ttl_seconds 和 timestamp 都由发送方给，没有上限，也不挡未来时间，
+  // 曾经的 bug（已修）：ttl_seconds 和 timestamp 都由发送方给，没有上限，也不挡未来时间，
   // 一个包可以永不过期（重放窗口无限长）。
-  test.failing("远未来的时间戳、超大的 ttl 应当拒收", () => {
+  test("远未来的时间戳、超大的 ttl 应当拒收", () => {
     expect(validateEnvelope(env({ timestamp: new Date(Date.now() + 365 * 86400_000).toISOString() }))).not.toBeNull();
     expect(validateEnvelope(env({ ttl_seconds: 10 ** 12 }))).not.toBeNull();
   });
 
-  // 疑似 bug：chat_id 不校验类型。bridge.js 用 `meta.chatId > 0` 挡私聊，
+  // 曾经的 bug（已修）：chat_id 不校验类型。bridge.js 用 `meta.chatId > 0` 挡私聊，
   // 字符串 "@某频道" 比较结果是 false，会被当成群聊放行，回复随后发往该频道。
-  test.failing("chat_id 和 content 的类型应当被校验", () => {
+  test("chat_id 和 content 的类型应当被校验", () => {
     expect(validateEnvelope(env({ chat_id: "@some_public_channel" }))).not.toBeNull();
     expect(validateEnvelope(env({ content: { not: "a string" } }))).not.toBeNull();
   });

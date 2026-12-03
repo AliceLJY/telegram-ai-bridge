@@ -133,9 +133,9 @@ describe("发文件：sendCapturedOutputs", () => {
     expect(sent).toEqual(["output.jpeg"]);
   });
 
-  // 疑似 bug：output-relay.js 的 `resolved.startsWith(fileDir)` 没带分隔符，
+  // 曾经的 bug（已修）：output-relay.js 的 `resolved.startsWith(fileDir)` 没带分隔符，
   // files-backup/、files2/ 这种同前缀的兄弟目录也会被当成「用户上传目录」跳过。
-  test.failing("只跳过 files/ 目录本身，不误伤同前缀的兄弟目录", async () => {
+  test("只跳过 files/ 目录本身，不误伤同前缀的兄弟目录", async () => {
     const sent = await run([{ filePath: "/srv/bridge/files-export/report.pdf", source: "a" }]);
     expect(sent).toEqual([["doc", "report.pdf"]]);
   });

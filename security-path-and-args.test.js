@@ -75,9 +75,9 @@ describe("/dir 目录切换（dir-manager）", () => {
     expect(dm.switchDir(1, "/").ok).toBe(true);
   });
 
-  // 疑似 bug：dir-manager.js 用 resolve(expanded) 解析相对路径，基准是 bridge 进程的 cwd，
+  // 曾经的 bug（已修）：dir-manager.js 用 resolve(expanded) 解析相对路径，基准是 bridge 进程的 cwd，
   // 而不是这个聊天当前所在的目录。在 /a 里发 `/dir sub` 会去找 <bridge 进程目录>/sub。
-  test.failing("相对路径应当相对于聊天当前目录解析", () => {
+  test("相对路径应当相对于聊天当前目录解析", () => {
     const dm = createDirManager(join(root, "work"));
     const r = dm.switchDir(1, "sub");
     expect(r.ok).toBe(true);

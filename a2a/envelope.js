@@ -20,6 +20,13 @@ export const ACCEPTED_PROTOCOL_VERSIONS = [
   ...LEGACY_PROTOCOL_VERSIONS,
 ];
 
+// 入站 envelope 的 ttl 上限和允许的时钟偏差
+export const MAX_TTL_SECONDS = 300;
+export const MAX_CLOCK_SKEW_MS = 60_000;
+// 一个包从收到起最长还能通过校验的时间（时间戳最多超前 MAX_CLOCK_SKEW_MS，再加 ttl 上限），
+// 去重表至少要记这么久，否则有效期内的重放会被当成新消息
+export const REPLAY_WINDOW_SECONDS = MAX_TTL_SECONDS + MAX_CLOCK_SKEW_MS / 1000;
+
 // 已打过 deprecation 日志的旧 tag 集合，避免同一 tag 刷屏。
 const warnedLegacyVersions = new Set();
 
@@ -89,18 +96,35 @@ export function validateEnvelope(envelope, config = {}) {
     }
   }
 
+  // chat_id 必须是整数（Telegram 聊天 ID）：字符串 "@频道名" 会绕过 bridge 里 `chatId > 0` 的私聊判断
+  if (!Number.isSafeInteger(envelope.chat_id)) {
+    return { code: "INVALID_FIELD", message: "chat_id must be an integer" };
+  }
+  if (typeof envelope.content !== "string") {
+    return { code: "INVALID_FIELD", message: "content must be a string" };
+  }
+
   // TTL 过期
   const envelopeTime = Date.parse(envelope.timestamp);
   if (isNaN(envelopeTime)) {
     return { code: "MISSING_FIELD", message: "Invalid timestamp format" };
   }
-  if (envelopeTime + (envelope.ttl_seconds || 300) * 1000 <= Date.now()) {
+  // timestamp 和 ttl_seconds 都由发送方给：不收远未来的时间戳、不收超过去重窗口的 ttl，
+  // 否则一个包可以永不过期，重放窗口无限长（IdempotencyStore 只记 300s）
+  if (envelopeTime > Date.now() + MAX_CLOCK_SKEW_MS) {
+    return { code: "INVALID_FIELD", message: "Envelope timestamp is in the future" };
+  }
+  const ttlSeconds = envelope.ttl_seconds || 300;
+  if (typeof ttlSeconds !== "number" || ttlSeconds > MAX_TTL_SECONDS) {
+    return { code: "INVALID_FIELD", message: `ttl_seconds must be a number <= ${MAX_TTL_SECONDS}` };
+  }
+  if (envelopeTime + ttlSeconds * 1000 <= Date.now()) {
     return { code: "EXPIRED", message: "Envelope TTL has expired" };
   }
 
-  // Generation 上限（硬编码防死循环）
-  if (typeof envelope.generation !== "number" || envelope.generation >= maxGeneration) {
-    return { code: "GENERATION_LIMIT", message: `Generation ${envelope.generation} >= limit ${maxGeneration}` };
+  // Generation 上限（硬编码防死循环）；只收 0 起的整数，负数、小数绕不过去
+  if (!Number.isInteger(envelope.generation) || envelope.generation < 0 || envelope.generation >= maxGeneration) {
+    return { code: "GENERATION_LIMIT", message: `Generation ${envelope.generation} out of range [0, ${maxGeneration})` };
   }
 
   // Payload 大小

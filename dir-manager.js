@@ -47,7 +47,8 @@ export function createDirManager(defaultCwd) {
     }
 
     const expanded = expandHome(newDir);
-    const resolved = resolve(expanded);
+    // 相对路径按这个聊天当前所在的目录解析，不按 bridge 进程的 cwd
+    const resolved = resolve(s.current, expanded);
 
     if (!existsSync(resolved)) {
       return { ok: false, error: `目录不存在: ${resolved}` };

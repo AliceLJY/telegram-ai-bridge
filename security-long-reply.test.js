@@ -45,17 +45,17 @@ describe("splitTelegramChunks", () => {
     }
   });
 
-  // 疑似 bug：硬切按 UTF-16 下标切，emoji 这类四字节字符会被劈成两半，
+  // 曾经的 bug（已修）：硬切按 UTF-16 下标切，emoji 这类四字节字符会被劈成两半，
   // 两段各留半个代理对，Telegram 会显示乱码或拒收。
-  test.failing("硬切不应当把 emoji 劈成半个代理对", () => {
+  test("硬切不应当把 emoji 劈成半个代理对", () => {
     const text = "x" + "😀".repeat(3000);
     for (const c of splitTelegramChunks(text)) expect(hasLoneSurrogate(c)).toBe(false);
   });
 
-  // 疑似 bug：sendLong 先按 4000 字符切，再对每段做 Markdown→HTML 转换；
+  // 曾经的 bug（已修）：sendLong 先按 4000 字符切，再对每段做 Markdown→HTML 转换；
   // 转换会把 < > & 扩成实体，一段 4000 字符的文本可以变成远超 4096 的 HTML，
   // Telegram 回「message is too long」（不属于 parse 错误，不会降级纯文本），这一段就丢了。
-  test.failing("转成 HTML 之后每段也不应当超过 Telegram 上限", () => {
+  test("转成 HTML 之后每段也不应当超过 Telegram 上限", () => {
     const text = "**比较结果**\n" + Array.from({ length: 800 }, () => "a<b && c>d").join("\n");
     expect(hasMarkdownFormatting(text)).toBe(true);
     for (const c of splitTelegramChunks(text, 4000)) {

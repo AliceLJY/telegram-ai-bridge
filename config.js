@@ -92,8 +92,10 @@ function normalizeChatIdList(value) {
   return parseChatIdList(value).map((item) => String(item).trim());
 }
 
+// Telegram 用户 ID 是正整数，与 bridge.js 的启动判断同一口径："0"、"00" 也拒绝
 function looksLikeTelegramUserId(value) {
-  return /^\d+$/.test(String(value ?? "").trim());
+  const text = String(value ?? "").trim();
+  return /^\d+$/.test(text) && Number(text) > 0;
 }
 
 function looksLikeTelegramChatId(value) {
