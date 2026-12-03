@@ -4,7 +4,7 @@
 import { Bot, InlineKeyboard, InputFile, GrammyError } from "grammy";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import { mkdirSync, writeFileSync, readdirSync, statSync, unlinkSync, existsSync, renameSync } from "fs";
-import { basename, join } from "path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "path";
 import {
   getSession,
   peekSession,
@@ -980,6 +980,12 @@ mkdirSync(FILE_DIR, { recursive: true });
 })();
 
 async function downloadFile(ctx, fileId, filename) {
+  // 文件名来自消息，只取 basename，并确认落盘路径在 FILE_DIR 之内
+  const localPath = resolve(FILE_DIR, `${Date.now()}-${basename(String(filename))}`);
+  const rel = relative(FILE_DIR, localPath);
+  if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error("文件名不合法");
+  }
   const file = await ctx.api.getFile(fileId);
   const url = `https://api.telegram.org/file/bot${TOKEN}/${file.file_path}`;
 
@@ -991,7 +997,6 @@ async function downloadFile(ctx, fileId, filename) {
     throw new Error(`Download failed: ${resp.status} ${resp.statusText}`);
   }
   const buffer = Buffer.from(await resp.arrayBuffer());
-  const localPath = join(FILE_DIR, `${Date.now()}-${filename}`);
   writeFileSync(localPath, buffer);
   return localPath;
 }
@@ -1450,6 +1455,8 @@ async function processPrompt(ctx, prompt) {
     if (shouldSendVisibleOutput) {
       await sendCapturedOutputs({
         chatId,
+        chatType: ctx.chat?.type,
+        workDir: dirManager.current(chatId),
         resultSuccess,
         capturedImages,
         capturedFiles,
@@ -1569,6 +1576,11 @@ bot.use((ctx, next) => {
     pushGroupContext(ctx);
   }
   const isGroupChat = ctx.chat?.type === "group" || ctx.chat?.type === "supergroup";
+  // 按钮回调（群聊、私聊）只接受主人按；别人按只回一句提示，免得客户端一直转圈。
+  if (ctx.callbackQuery && ctx.from?.id !== OWNER_ID) {
+    ctx.answerCallbackQuery({ text: "仅主人可用" }).catch(() => {});
+    return;
+  }
   // 群聊中：主人可用 @/命令/回复触发；allowlist Discuss 里允许 bot 直接点名当前 bot。
   if (isGroupChat) {
     if (ctx.callbackQuery) return next();
@@ -1592,6 +1604,7 @@ bot.use((ctx, next) => {
       text,
       botUsername,
       replyToBot: isReplyToBot,
+      senderChat: ctx.message?.sender_chat,
     });
     if (ctx.from?.id !== OWNER_ID && !isBotDirectDiscuss) return;
     const shouldProbeDiscuss = shouldProbeDiscussMessage({

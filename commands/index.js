@@ -898,10 +898,19 @@ export function registerCommands(bot, deps) {
     const parts = ctx.callbackQuery.data.split(":");
     const permId = Number(parts[1]);
     const action = parts[2];
+    if (!["allow", "deny", "always", "yolo"].includes(action)) {
+      await ctx.answerCallbackQuery({ text: "无效操作" });
+      return;
+    }
     const pending = pendingPermissions.get(permId);
 
     if (!pending) {
       await ctx.answerCallbackQuery({ text: "已过期" });
+      return;
+    }
+    // 只能在发出这条审批的聊天里决定
+    if (ctx.chat?.id !== pending.chatId) {
+      await ctx.answerCallbackQuery({ text: "不是这个聊天的审批" });
       return;
     }
 

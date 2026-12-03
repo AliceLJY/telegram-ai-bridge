@@ -1,5 +1,6 @@
-import { existsSync, readFileSync } from "fs";
-import { basename } from "path";
+import { existsSync, readFileSync, realpathSync } from "fs";
+import { homedir } from "os";
+import { basename, isAbsolute, parse, relative, sep } from "path";
 
 const SENDABLE_EXTS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".docx", ".xlsx", ".csv", ".html", ".svg"]);
 const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
@@ -87,8 +88,20 @@ export function detectCodeLang(text) {
   return map[lang] || lang || "txt";
 }
 
+// 群聊范围判断：realpath 后用 path.relative 判断是否在某个根目录之内；解析失败按不在范围内
+function realOrNull(p, realpath) {
+  if (!p) return null;
+  try { return realpath(p); } catch { return null; }
+}
+function isInside(root, target) {
+  const rel = relative(root, target);
+  return Boolean(rel) && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
 export async function sendCapturedOutputs({
   chatId,
+  chatType,
+  workDir,
   resultSuccess,
   capturedImages,
   capturedFiles,
@@ -101,8 +114,21 @@ export async function sendCapturedOutputs({
   exists = existsSync,
   readFile = readFileSync,
   basenameFn = basename,
+  realpath = realpathSync,
+  homeDir = homedir(),
   sleepMs = 300,
 }) {
+  // 群聊判别：优先用明确的聊天类型，拿不到才退到 chatId 为负数
+  const isGroup = chatType ? chatType === "group" || chatType === "supergroup" : Number(chatId) < 0;
+  let allowedRoots = null;
+  if (isGroup) {
+    // 工作目录取真实路径后是家目录或文件系统根目录时，范围太宽，不算；这时群聊只认 FILE_DIR
+    const realWork = realOrNull(workDir, realpath);
+    const realHome = realOrNull(homeDir, realpath);
+    const tooBroad = realWork && (realWork === realHome || realWork === parse(realWork).root);
+    allowedRoots = [realOrNull(fileDir, realpath), tooBroad ? null : realWork].filter(Boolean);
+  }
+  let skippedOutOfScope = 0;
   if (capturedImages.length > 0 || capturedFiles.length > 0) {
     logger.log(`[Bridge] 输出回传: ${capturedImages.length} 张图片${imageFloodSuppressed ? " (防刷已触发，部分跳过)" : ""}, ${capturedFiles.length} 个文件`);
   }
@@ -139,6 +165,13 @@ export async function sendCapturedOutputs({
       const ext = resolved.slice(resolved.lastIndexOf(".")).toLowerCase();
       if (!IMAGE_EXTS.has(ext) && !DOC_EXTS.has(ext)) continue;
       if (!exists(resolved)) continue;
+      if (allowedRoots) {
+        const real = realOrNull(resolved, realpath);
+        if (!real || !allowedRoots.some((root) => isInside(root, real))) {
+          skippedOutOfScope++;
+          continue;
+        }
+      }
       sentPaths.add(resolved);
       logger.log(`[Bridge] 发送文件: ${basenameFn(resolved)} (来源: ${file.source})`);
       try {
@@ -150,6 +183,9 @@ export async function sendCapturedOutputs({
       } catch (error) {
         logger.error(`[Bridge] sendFile failed (${basenameFn(resolved)}): ${error.message}`);
       }
+    }
+    if (skippedOutOfScope > 0) {
+      logger.log(`[Bridge] 群聊(${chatType || "chatId<0"}) 跳过 ${skippedOutOfScope} 个工作目录与收文件目录之外的文件`);
     }
   }
 }
