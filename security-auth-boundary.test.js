@@ -250,6 +250,22 @@ describe("工具审批按钮（commands/index.js 的 perm 回调）", () => {
     expect(s.decisions).toEqual([{ id: 4, behavior: "allow", toolUseID: "tool-4" }]);
     expect(cleaned).toBe(1);
   });
+
+  test("不认识的动作直接拒绝，审批和超时原样保留；之后合法动作照常生效", async () => {
+    const s = setup();
+    let cleaned = 0;
+    s.addPending(5, 100);
+    s.pendingPermissions.get(5).cleanup = () => { cleaned += 1; };
+    for (const data of ["perm:5:zzz", "perm:5:", "perm:5"]) {
+      await s.press(data, { chatId: 100, fromId: HARNESS_OWNER_ID });
+    }
+    expect(s.pendingPermissions.has(5)).toBe(true);
+    expect(cleaned).toBe(0);
+    expect(s.decisions).toHaveLength(0);
+    await s.press("perm:5:deny", { chatId: 100, fromId: HARNESS_OWNER_ID });
+    expect(s.decisions.map((d) => d.behavior)).toEqual(["deny"]);
+    expect(cleaned).toBe(1);
+  });
 });
 
 describe("Discuss 模式的放行判定（bot 直接点名）", () => {
