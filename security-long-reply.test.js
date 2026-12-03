@@ -45,9 +45,9 @@ describe("splitTelegramChunks", () => {
     }
   });
 
-  // 疑似 bug：硬切按 UTF-16 下标切，emoji 这类四字节字符会被劈成两半，
+  // 曾经的 bug（已修）：硬切按 UTF-16 下标切，emoji 这类四字节字符会被劈成两半，
   // 两段各留半个代理对，Telegram 会显示乱码或拒收。
-  test.failing("硬切不应当把 emoji 劈成半个代理对", () => {
+  test("硬切不应当把 emoji 劈成半个代理对", () => {
     const text = "x" + "😀".repeat(3000);
     for (const c of splitTelegramChunks(text)) expect(hasLoneSurrogate(c)).toBe(false);
   });

@@ -275,6 +275,9 @@ export function splitTelegramChunks(text, maxLen = 4000) {
     }
     if (cut < maxLen * 0.3) {
       cut = maxLen;                                   // 兜底硬切
+      // 不把 emoji 等四字节字符劈成两个半截代理对
+      const code = remaining.charCodeAt(cut - 1);
+      if (code >= 0xd800 && code <= 0xdbff) cut -= 1;
     }
     let chunk = remaining.slice(0, cut);
     if (prevUnclosed) {
