@@ -242,7 +242,19 @@ export async function sendFinalResult({
       }
       kb.text(reply, `reply:${cbSuffix}`);
     }
-    if (hasMarkdownFormatting(text)) {
+    const useHTML = hasMarkdownFormatting(text);
+    if (useHTML && markdownToTelegramHTML(text).length > TG_MESSAGE_LIMIT) {
+      // 原文不超 4000、转成 HTML 却超 4096：按同一套切段逻辑分段发，按钮只挂在最后一段，只有第一段引用原消息
+      const chunks = splitTelegramChunks(text, 4000, { measure: (s) => markdownToTelegramHTML(s).length });
+      for (let i = 0; i < chunks.length; i++) {
+        const chunk = chunks[i];
+        const opts = { ...(i === chunks.length - 1 ? { reply_markup: kb } : {}), ...(i === 0 ? quote : {}) };
+        await withRetry(
+          () => ctx.reply(markdownToTelegramHTML(chunk), { ...opts, parse_mode: "HTML" }),
+          { onParseFallback: () => ctx.reply(chunk, opts) },
+        );
+      }
+    } else if (useHTML) {
       await withRetry(
         () => ctx.reply(markdownToTelegramHTML(text), { reply_markup: kb, parse_mode: "HTML", ...quote }),
         { onParseFallback: () => ctx.reply(text, { reply_markup: kb, ...quote }) },
