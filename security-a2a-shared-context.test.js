@@ -62,9 +62,9 @@ describe("validateEnvelope", () => {
     expect(validateEnvelope(env({ ttl_seconds: 10 ** 12 }))).not.toBeNull();
   });
 
-  // 疑似 bug：chat_id 不校验类型。bridge.js 用 `meta.chatId > 0` 挡私聊，
+  // 曾经的 bug（已修）：chat_id 不校验类型。bridge.js 用 `meta.chatId > 0` 挡私聊，
   // 字符串 "@某频道" 比较结果是 false，会被当成群聊放行，回复随后发往该频道。
-  test.failing("chat_id 和 content 的类型应当被校验", () => {
+  test("chat_id 和 content 的类型应当被校验", () => {
     expect(validateEnvelope(env({ chat_id: "@some_public_channel" }))).not.toBeNull();
     expect(validateEnvelope(env({ content: { not: "a string" } }))).not.toBeNull();
   });

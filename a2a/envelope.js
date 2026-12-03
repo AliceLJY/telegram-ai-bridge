@@ -93,6 +93,14 @@ export function validateEnvelope(envelope, config = {}) {
     }
   }
 
+  // chat_id 必须是整数（Telegram 聊天 ID）：字符串 "@频道名" 会绕过 bridge 里 `chatId > 0` 的私聊判断
+  if (!Number.isSafeInteger(envelope.chat_id)) {
+    return { code: "INVALID_FIELD", message: "chat_id must be an integer" };
+  }
+  if (typeof envelope.content !== "string") {
+    return { code: "INVALID_FIELD", message: "content must be a string" };
+  }
+
   // TTL 过期
   const envelopeTime = Date.parse(envelope.timestamp);
   if (isNaN(envelopeTime)) {
