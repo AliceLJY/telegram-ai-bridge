@@ -1569,6 +1569,11 @@ bot.use((ctx, next) => {
     pushGroupContext(ctx);
   }
   const isGroupChat = ctx.chat?.type === "group" || ctx.chat?.type === "supergroup";
+  // 按钮回调（群聊、私聊）只接受主人按；别人按只回一句提示，免得客户端一直转圈。
+  if (ctx.callbackQuery && ctx.from?.id !== OWNER_ID) {
+    ctx.answerCallbackQuery({ text: "仅主人可用" }).catch(() => {});
+    return;
+  }
   // 群聊中：主人可用 @/命令/回复触发；allowlist Discuss 里允许 bot 直接点名当前 bot。
   if (isGroupChat) {
     if (ctx.callbackQuery) return next();

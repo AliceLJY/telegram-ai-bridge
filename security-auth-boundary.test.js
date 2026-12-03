@@ -84,8 +84,57 @@ describe("权限中间件（真实 bridge.js）", () => {
 
   // 疑似 bug：bridge.js 中间件里 `if (ctx.callbackQuery) return next();` 在主人检查之前，
   // 群里任何成员点按钮（包括工具审批的 Allow / YOLO）都会被放行。
-  test.failing("群聊：陌生人点按钮应当不放行", () => {
+  test("群聊：陌生人点按钮应当不放行", () => {
     expect(authCases().group_stranger_callback).toBe(false);
+  });
+});
+
+describe("按钮回调只接受主人（真实中间件 + 真实回调处理器）", () => {
+  let cache = null;
+  function cbCases() {
+    if (!cache) {
+      const run = runBridgeScenario(join(SCENARIOS, "callback-auth.js"));
+      if (!run.result?.ok) {
+        throw new Error(`bridge harness failed (exit ${run.exitCode}): ${run.result?.error || run.stderr.slice(-2000)}`);
+      }
+      cache = run.result.data;
+    }
+    return cache;
+  }
+
+  test("群里非主人按 10 种回调都进不了处理器，只回一句提示、不往群里发消息", () => {
+    const g = cbCases().group_stranger;
+    expect(Object.keys(g)).toHaveLength(10);
+    for (const [data, r] of Object.entries(g)) {
+      expect({ data, passed: r.passed, handled: r.handled }).toEqual({ data, passed: false, handled: false });
+      expect(r.answers).toHaveLength(1);
+      expect(r.replies).toBe(0);
+    }
+    expect(cbCases().botApiSendCalls).toBe(0);
+  });
+
+  test("没有 from 的回调（群聊、私聊）都被拒", () => {
+    for (const label of ["group_no_from", "private_no_from"]) {
+      for (const r of Object.values(cbCases()[label])) {
+        expect(r.passed).toBe(false);
+        expect(r.handled).toBe(false);
+      }
+    }
+  });
+
+  test("私聊陌生人按按钮仍然不放行", () => {
+    for (const r of Object.values(cbCases().private_stranger)) {
+      expect(r.passed).toBe(false);
+      expect(r.handled).toBe(false);
+      expect(r.replies).toBe(0);
+    }
+  });
+
+  test("主人在群里、私聊里按按钮照常进处理器", () => {
+    for (const label of ["group_owner", "private_owner"]) {
+      expect(cbCases()[label].passed).toBe(true);
+      expect(cbCases()[label].answers).toEqual(["没有运行中的任务"]);
+    }
   });
 });
 
