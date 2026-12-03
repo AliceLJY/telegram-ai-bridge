@@ -163,7 +163,7 @@ export async function sendCapturedOutputs({
     for (const file of capturedFiles) {
       if (!file.filePath) continue;
       const resolved = file.filePath.startsWith("~/") ? file.filePath.replace("~", home) : file.filePath;
-      if (fileDir && resolved.startsWith(fileDir)) continue;
+      if (fileDir && isInside(fileDir, resolved)) continue; // 用户上传目录里的文件不回传（path.relative 判断，不误伤同前缀兄弟目录）
       if (sentPaths.has(resolved)) continue;
       const ext = resolved.slice(resolved.lastIndexOf(".")).toLowerCase();
       if (!IMAGE_EXTS.has(ext) && !DOC_EXTS.has(ext)) continue;
