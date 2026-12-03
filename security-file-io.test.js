@@ -140,3 +140,136 @@ describe("发文件：sendCapturedOutputs", () => {
     expect(sent).toEqual([["doc", "report.pdf"]]);
   });
 });
+
+describe("发文件：群聊只发工作目录与收文件目录之内的文件", () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, realpathSync, rmSync } = require("fs");
+  const { tmpdir } = require("os");
+
+  function fixture() {
+    const root = mkdtempSync(join(tmpdir(), "tg-relay-scope-"));
+    const work = join(root, "work");
+    const files = join(root, "bridge", "files");
+    const outside = join(root, "outside");
+    const home = join(root, "home");
+    for (const d of [work, files, outside, home]) mkdirSync(d, { recursive: true });
+    const f = (p) => { writeFileSync(p, "x"); return p; };
+    const paths = {
+      inWork: f(join(work, "in-work.pdf")),
+      inFiles: f(join(files, "123-upload.pdf")),
+      outside: f(join(outside, "secret.json")),
+      homeOutside: f(join(home, "notes.md")),
+      linkToOutside: join(work, "link.json"),
+      linkIntoFiles: join(outside, "via-link.pdf"),
+    };
+    symlinkSync(paths.outside, paths.linkToOutside);
+    symlinkSync(paths.inFiles, paths.linkIntoFiles);
+    return { root, work, files, home, paths, cleanup: () => rmSync(root, { recursive: true, force: true }) };
+  }
+
+  async function send(fx, capturedFiles, { chatType, chatId = chatType === "private" ? 42 : -100123, workDir = fx.work } = {}) {
+    const sent = [];
+    const logs = [];
+    await sendCapturedOutputs({
+      chatId,
+      chatType,
+      workDir,
+      resultSuccess: true,
+      capturedImages: [],
+      capturedFiles,
+      fileDir: fx.files,
+      home: fx.home,
+      sendPhoto: async (_c, _b, name) => sent.push(name),
+      sendDocument: async (_c, _b, name) => sent.push(name),
+      logger: { log: (m) => logs.push(m), error() {} },
+      sleepMs: 0,
+    });
+    return { sent, logs };
+  }
+
+  test("群聊：工作目录内的发，工作目录外的绝对路径不发，跳过只记本地日志（不含路径）", async () => {
+    const fx = fixture();
+    try {
+      const { sent, logs } = await send(fx, [
+        { filePath: fx.paths.inWork, source: "text_scan" },
+        { filePath: fx.paths.outside, source: "text_scan" },
+      ], { chatType: "supergroup" });
+      expect(sent).toEqual(["in-work.pdf"]);
+      const skipLog = logs.find((l) => l.includes("跳过"));
+      expect(skipLog).toContain("supergroup");
+      expect(skipLog).toContain("1");
+      expect(logs.some((l) => l.includes(fx.paths.outside) || l.includes("secret.json"))).toBe(false);
+    } finally { fx.cleanup(); }
+  });
+
+  test("群聊：符号链接从工作目录指向目录外的文件不发", async () => {
+    const fx = fixture();
+    try {
+      const { sent } = await send(fx, [{ filePath: fx.paths.linkToOutside, source: "text_scan" }], { chatType: "group" });
+      expect(sent).toEqual([]);
+    } finally { fx.cleanup(); }
+  });
+
+  test("群聊：范围外的 ~/ 路径不发", async () => {
+    const fx = fixture();
+    try {
+      const { sent } = await send(fx, [{ filePath: "~/notes.md", source: "text_scan" }], { chatType: "group" });
+      expect(sent).toEqual([]);
+    } finally { fx.cleanup(); }
+  });
+
+  test("群聊：工具写文件事件入列的文件同样受限", async () => {
+    const fx = fixture();
+    try {
+      const { sent } = await send(fx, [
+        { filePath: fx.paths.outside, source: "Write" },
+        { filePath: fx.paths.inWork, source: "Write" },
+      ], { chatType: "group" });
+      expect(sent).toEqual(["in-work.pdf"]);
+    } finally { fx.cleanup(); }
+  });
+
+  test("群聊：FILE_DIR 也在范围内（经别的写法到达时照发）；直接写在 files/ 下的仍被原有规则跳过", async () => {
+    const fx = fixture();
+    try {
+      const { sent } = await send(fx, [
+        { filePath: fx.paths.linkIntoFiles, source: "text_scan" },
+        { filePath: fx.paths.inFiles, source: "text_scan" },
+      ], { chatType: "group", workDir: "" });
+      expect(sent).toEqual(["via-link.pdf"]);
+    } finally { fx.cleanup(); }
+  });
+
+  test("群聊：拿不到工作目录时只认 FILE_DIR，工作目录里的文件也不发", async () => {
+    const fx = fixture();
+    try {
+      const { sent } = await send(fx, [{ filePath: fx.paths.inWork, source: "text_scan" }], { chatType: "group", workDir: null });
+      expect(sent).toEqual([]);
+    } finally { fx.cleanup(); }
+  });
+
+  test("没给聊天类型时按 chatId 负数当群聊", async () => {
+    const fx = fixture();
+    try {
+      const { sent } = await send(fx, [{ filePath: fx.paths.outside, source: "a" }], { chatType: undefined, chatId: -100555 });
+      expect(sent).toEqual([]);
+    } finally { fx.cleanup(); }
+  });
+
+  test("私聊：同样这些路径行为不变（工作目录外、符号链接、~/ 都照发）", async () => {
+    const fx = fixture();
+    try {
+      const { sent } = await send(fx, [
+        { filePath: fx.paths.inWork, source: "text_scan" },
+        { filePath: fx.paths.outside, source: "text_scan" },
+        { filePath: fx.paths.linkToOutside, source: "text_scan" },
+        { filePath: "~/notes.md", source: "text_scan" },
+        { filePath: fx.paths.inFiles, source: "text_scan" },
+        { filePath: fx.paths.linkIntoFiles, source: "Write" },
+      ], { chatType: "private" });
+      expect(sent).toEqual(["in-work.pdf", "secret.json", "link.json", "notes.md", "via-link.pdf"]);
+      // 不给类型、chatId 为正数也按私聊
+      const r2 = await send(fx, [{ filePath: fx.paths.outside, source: "a" }], { chatType: undefined, chatId: 42 });
+      expect(r2.sent).toEqual(["secret.json"]);
+    } finally { fx.cleanup(); }
+  });
+});

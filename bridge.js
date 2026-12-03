@@ -1455,6 +1455,8 @@ async function processPrompt(ctx, prompt) {
     if (shouldSendVisibleOutput) {
       await sendCapturedOutputs({
         chatId,
+        chatType: ctx.chat?.type,
+        workDir: dirManager.current(chatId),
         resultSuccess,
         capturedImages,
         capturedFiles,
