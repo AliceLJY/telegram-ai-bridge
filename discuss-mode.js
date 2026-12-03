@@ -278,6 +278,9 @@ export function shouldProbeDiscussMessage({
   return true;
 }
 
+// Telegram 的服务账号（匿名管理员、频道身份的替身发送者）
+const TELEGRAM_SERVICE_USERNAMES = new Set(["groupanonymousbot", "channel_bot"]);
+
 export function shouldAllowBotDiscussDirectMessage({
   chat = null,
   from = null,
@@ -286,8 +289,12 @@ export function shouldAllowBotDiscussDirectMessage({
   text = "",
   botUsername = "",
   replyToBot = false,
+  senderChat = null,
 } = {}) {
   if (!from?.is_bot) return false;
+  // 代表某个聊天发言（匿名管理员、频道身份、自动转发）的不算「其他 bot」
+  if (senderChat) return false;
+  if (TELEGRAM_SERVICE_USERNAMES.has(String(from.username || "").toLowerCase())) return false;
   const body = String(text || "").trim();
   if (!body || body.startsWith("/")) return false;
 

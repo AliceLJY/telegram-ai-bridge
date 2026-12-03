@@ -318,3 +318,50 @@ describe("Discuss 模式的放行判定（bot 直接点名）", () => {
     expect(getDiscussTargeting({ text: "@harness_bridge_bot", botUsername: "" }).mentioned).toBe(false);
   });
 });
+
+describe("Discuss 白名单群里的 bot 身份放行（真实 bridge.js）", () => {
+  let cache = null;
+  function cases() {
+    if (!cache) {
+      const run = runBridgeScenario(join(SCENARIOS, "discuss-whitelist.js"), {
+        env: { DISCUSS_CHAT_IDS: "-1001234567890" },
+      });
+      if (!run.result?.ok) {
+        throw new Error(`bridge harness failed (exit ${run.exitCode}): ${run.result?.error || run.stderr.slice(-2000)}`);
+      }
+      cache = run.result.data;
+    }
+    return cache;
+  }
+
+  test("匿名管理员 @bot、回复 bot 都不放行", () => {
+    expect(cases().anon_admin_mention).toBe(false);
+    expect(cases().anon_admin_reply_to_bot).toBe(false);
+  });
+
+  test("以频道身份 @bot、回复 bot 都不放行", () => {
+    expect(cases().channel_identity_mention).toBe(false);
+    expect(cases().channel_identity_reply_to_bot).toBe(false);
+  });
+
+  test("自动转发的频道帖、任何带 sender_chat 的消息都不放行", () => {
+    expect(cases().auto_forward_channel_post_mention).toBe(false);
+    expect(cases().plain_bot_with_sender_chat).toBe(false);
+  });
+
+  test("用户名是 Telegram 服务账号的不算「其他 bot」", () => {
+    expect(cases().service_username_without_sender_chat).toBe(false);
+    expect(cases().channel_bot_username_without_sender_chat).toBe(false);
+  });
+
+  // 剩余敞口：仓里没有同伴 bot 名单配置，被拉进白名单群的普通 bot 账号点名或回复本 bot 仍会放行。
+  test("现状：普通 bot 账号点名、回复本 bot 仍放行（没有同伴名单，记录在案）", () => {
+    expect(cases().plain_bot_mention).toBe(true);
+    expect(cases().plain_bot_reply_to_bot).toBe(true);
+  });
+
+  test("对照：人类陌生人不放行，主人照常", () => {
+    expect(cases().human_stranger_mention).toBe(false);
+    expect(cases().owner_mention).toBe(true);
+  });
+});

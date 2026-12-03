@@ -1602,6 +1602,7 @@ bot.use((ctx, next) => {
       text,
       botUsername,
       replyToBot: isReplyToBot,
+      senderChat: ctx.message?.sender_chat,
     });
     if (ctx.from?.id !== OWNER_ID && !isBotDirectDiscuss) return;
     const shouldProbeDiscuss = shouldProbeDiscussMessage({
