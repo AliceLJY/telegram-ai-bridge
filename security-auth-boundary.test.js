@@ -229,12 +229,26 @@ describe("工具审批按钮（commands/index.js 的 perm 回调）", () => {
 
   // 疑似 bug：回调只按 permId 找审批，不核对按按钮的是哪个聊天。ID 是从 1 递增的，
   // 配合上面「群里陌生人点按钮也放行」，别的聊天里的回调能批掉这里的工具调用并开 YOLO。
-  test.failing("审批应当只能在发出审批的那个聊天里被决定", async () => {
+  test("审批应当只能在发出审批的那个聊天里被决定", async () => {
     const s = setup();
     s.addPending(3, 100);
     await s.press("perm:3:yolo", { chatId: -100999, fromId: 777001 });
     expect(s.decisions).toHaveLength(0);
     expect(s.permStates.get(100)?.yolo ?? false).toBe(false);
+  });
+
+  test("别的聊天按下时审批原样保留、超时不被清；回到原聊天按照常生效", async () => {
+    const s = setup();
+    let cleaned = 0;
+    s.addPending(4, 100);
+    s.pendingPermissions.get(4).cleanup = () => { cleaned += 1; };
+    const answers = await s.press("perm:4:allow", { chatId: 200, fromId: HARNESS_OWNER_ID });
+    expect(answers[0].text).toBe("不是这个聊天的审批");
+    expect(s.pendingPermissions.has(4)).toBe(true);
+    expect(cleaned).toBe(0);
+    await s.press("perm:4:allow", { chatId: 100, fromId: HARNESS_OWNER_ID });
+    expect(s.decisions).toEqual([{ id: 4, behavior: "allow", toolUseID: "tool-4" }]);
+    expect(cleaned).toBe(1);
   });
 });
 

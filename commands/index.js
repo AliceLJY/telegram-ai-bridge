@@ -904,6 +904,11 @@ export function registerCommands(bot, deps) {
       await ctx.answerCallbackQuery({ text: "已过期" });
       return;
     }
+    // 只能在发出这条审批的聊天里决定
+    if (ctx.chat?.id !== pending.chatId) {
+      await ctx.answerCallbackQuery({ text: "不是这个聊天的审批" });
+      return;
+    }
 
     pendingPermissions.delete(permId);
     pending.cleanup();
