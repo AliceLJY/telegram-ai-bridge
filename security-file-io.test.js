@@ -46,9 +46,15 @@ describe("收文件（真实 bridge.js 的 message:document）", () => {
 
   // 疑似 bug：bridge.js downloadFile 用 join(FILE_DIR, `${Date.now()}-${filename}`) 落盘，
   // 文件名直接来自消息的 document.file_name。名字里带 ../ 就能写到 files/ 外面。
-  test.failing("文件名里的 ../ 不应当让文件写到 files/ 目录外", () => {
+  test("文件名里的 ../ 不应当让文件写到 files/ 目录外", () => {
     const r = docResult();
     expect(r.traversal.landedOutsideFileDir).toBe(false);
+  });
+
+  test("文件名带目录时只取最后一段，落在 files/ 里", () => {
+    const r = docResult();
+    expect(r.traversal.createdInFileDir).toHaveLength(1);
+    expect(r.traversal.createdInFileDir[0]).toMatch(/^\d+-harness-\d+-\d+-escaped\.txt$/);
   });
 });
 

@@ -4,7 +4,7 @@
 import { Bot, InlineKeyboard, InputFile, GrammyError } from "grammy";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import { mkdirSync, writeFileSync, readdirSync, statSync, unlinkSync, existsSync, renameSync } from "fs";
-import { basename, join } from "path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "path";
 import {
   getSession,
   peekSession,
@@ -980,6 +980,12 @@ mkdirSync(FILE_DIR, { recursive: true });
 })();
 
 async function downloadFile(ctx, fileId, filename) {
+  // 文件名来自消息，只取 basename，并确认落盘路径在 FILE_DIR 之内
+  const localPath = resolve(FILE_DIR, `${Date.now()}-${basename(String(filename))}`);
+  const rel = relative(FILE_DIR, localPath);
+  if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    throw new Error("文件名不合法");
+  }
   const file = await ctx.api.getFile(fileId);
   const url = `https://api.telegram.org/file/bot${TOKEN}/${file.file_path}`;
 
@@ -991,7 +997,6 @@ async function downloadFile(ctx, fileId, filename) {
     throw new Error(`Download failed: ${resp.status} ${resp.statusText}`);
   }
   const buffer = Buffer.from(await resp.arrayBuffer());
-  const localPath = join(FILE_DIR, `${Date.now()}-${filename}`);
   writeFileSync(localPath, buffer);
   return localPath;
 }
