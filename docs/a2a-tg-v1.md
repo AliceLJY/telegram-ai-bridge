@@ -127,7 +127,7 @@ It does **not** call `bus.broadcast()` again. This breaks the ping-pong chain at
 
 ### 5.4 Idempotency (active)
 
-`IdempotencyStore` keeps a map of `idempotency_key → SHA-256(chat_id:sender:content)` with a 300 s TTL. Duplicate keys with matching fingerprints are dropped. Conflicting fingerprints (same key, different content) are treated as new messages — the logic is conservative, not strict.
+`IdempotencyStore` keeps a map of `idempotency_key → SHA-256(chat_id:sender:content)` with a 360 s TTL (max `ttl_seconds` 300 s + the 60 s allowed clock skew, so a replay is caught for the whole time the envelope can still pass validation). Duplicate keys with matching fingerprints are dropped. Conflicting fingerprints (same key, different content) are treated as new messages — the logic is conservative, not strict.
 
 ### 5.5 Peer circuit breaker (active)
 

@@ -20,9 +20,12 @@ export const ACCEPTED_PROTOCOL_VERSIONS = [
   ...LEGACY_PROTOCOL_VERSIONS,
 ];
 
-// 入站 envelope 的 ttl 上限（与 IdempotencyStore 的 300s 去重窗口一致）和允许的时钟偏差
+// 入站 envelope 的 ttl 上限和允许的时钟偏差
 export const MAX_TTL_SECONDS = 300;
 export const MAX_CLOCK_SKEW_MS = 60_000;
+// 一个包从收到起最长还能通过校验的时间（时间戳最多超前 MAX_CLOCK_SKEW_MS，再加 ttl 上限），
+// 去重表至少要记这么久，否则有效期内的重放会被当成新消息
+export const REPLAY_WINDOW_SECONDS = MAX_TTL_SECONDS + MAX_CLOCK_SKEW_MS / 1000;
 
 // 已打过 deprecation 日志的旧 tag 集合，避免同一 tag 刷屏。
 const warnedLegacyVersions = new Set();

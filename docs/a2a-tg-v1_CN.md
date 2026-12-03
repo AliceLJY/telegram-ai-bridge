@@ -127,7 +127,7 @@ Bot 处理完一个入站 A2A 信封、生成回复后，bridge 把这条回复�
 
 ### 5.4 指纹去重（激活）
 
-`IdempotencyStore` 维护一个 `idempotency_key → SHA-256(chat_id:sender:content)` 映射，TTL 300 秒。key 相同且指纹匹配的消息被丢弃；key 相同但内容不同（冲突）则当新消息处理——策略是宽松不是严格。
+`IdempotencyStore` 维护一个 `idempotency_key → SHA-256(chat_id:sender:content)` 映射，TTL 360 秒（`ttl_seconds` 上限 300 秒 + 允许的 60 秒时钟超前，信封还能通过校验的整段时间里重放都会被拦住）。key 相同且指纹匹配的消息被丢弃；key 相同但内容不同（冲突）则当新消息处理——策略是宽松不是严格。
 
 ### 5.5 Peer 熔断（激活）
 
