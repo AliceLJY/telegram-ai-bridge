@@ -155,9 +155,9 @@ describe("OWNER_TELEGRAM_ID 配置", () => {
     expect(run.result?.ok).toBe(true);
   });
 
-  // 疑似 bug：Number("") === 0、Number("0") === 0 都是整数，bridge.js:83 的检查放过了，
+  // 曾经的 bug（已修）：Number("") === 0、Number("0") === 0 都是整数，bridge.js:83 的检查放过了，
   // bot 照常启动但谁也用不了（直接跑 bridge.js、不经 config.js 校验时会遇到）。
-  test.failing("空字符串或 0 应当拒绝启动", () => {
+  test("空字符串或 0 应当拒绝启动", () => {
     for (const value of ["", "0"]) {
       const run = runBridgeScenario(probe, { env: { OWNER_TELEGRAM_ID: value } });
       expect(run.exitCode).toBe(1);

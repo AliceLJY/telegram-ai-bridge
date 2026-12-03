@@ -80,7 +80,8 @@ delete process.env.CLAUDECODE;
 // ── 配置 ──
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const OWNER_ID = Number(process.env.OWNER_TELEGRAM_ID);
-if (!Number.isInteger(OWNER_ID)) {
+// Telegram 用户 ID 是正整数；空字符串和 "0" 经 Number() 都是 0，也要拒绝
+if (!Number.isInteger(OWNER_ID) || OWNER_ID <= 0) {
   console.error("FATAL: OWNER_TELEGRAM_ID is missing or invalid. Set it in config.json or environment variables.");
   process.exit(1);
 }
