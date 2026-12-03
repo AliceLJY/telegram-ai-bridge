@@ -98,9 +98,9 @@ export function validateEnvelope(envelope, config = {}) {
     return { code: "EXPIRED", message: "Envelope TTL has expired" };
   }
 
-  // Generation 上限（硬编码防死循环）
-  if (typeof envelope.generation !== "number" || envelope.generation >= maxGeneration) {
-    return { code: "GENERATION_LIMIT", message: `Generation ${envelope.generation} >= limit ${maxGeneration}` };
+  // Generation 上限（硬编码防死循环）；只收 0 起的整数，负数、小数绕不过去
+  if (!Number.isInteger(envelope.generation) || envelope.generation < 0 || envelope.generation >= maxGeneration) {
+    return { code: "GENERATION_LIMIT", message: `Generation ${envelope.generation} out of range [0, ${maxGeneration})` };
   }
 
   // Payload 大小

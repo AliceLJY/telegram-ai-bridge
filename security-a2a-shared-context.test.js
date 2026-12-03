@@ -49,8 +49,8 @@ describe("validateEnvelope", () => {
     expect(validateEnvelope(env({ content: "中".repeat(400) }), { maxPayloadBytes: limit })?.code).toBe("PAYLOAD_TOO_LARGE");
   });
 
-  // 疑似 bug：只挡了 generation >= 2，负数照收。发一个 generation=-50 的包，防死循环的代际计数就形同虚设。
-  test.failing("负数或小数的代际计数应当拒收", () => {
+  // 曾经的 bug（已修）：只挡了 generation >= 2，负数照收。发一个 generation=-50 的包，防死循环的代际计数就形同虚设。
+  test("负数或小数的代际计数应当拒收", () => {
     expect(validateEnvelope(env({ generation: -50 }))?.code).toBe("GENERATION_LIMIT");
     expect(validateEnvelope(env({ generation: 0.5 }))?.code).toBe("GENERATION_LIMIT");
   });
