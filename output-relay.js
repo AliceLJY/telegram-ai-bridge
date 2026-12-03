@@ -3,7 +3,6 @@ import { homedir } from "os";
 import { basename, isAbsolute, parse, relative, sep } from "path";
 
 import { markdownToTelegramHTML } from "./markdown-to-tg.js";
-import { protectFileReferences } from "./file-ref-protect.js";
 
 const SENDABLE_EXTS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".docx", ".xlsx", ".csv", ".html", ".svg"]);
 const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
@@ -272,7 +271,9 @@ export async function sendFinalResult({
 // 纯文本发送时 HTML 长度只会 ≥ 原文，按它量偏保守但不会超。
 const TG_MESSAGE_LIMIT = 4096;
 function telegramHTMLLength(s) {
-  return markdownToTelegramHTML(protectFileReferences(s)).length;
+  // 只量 sendLong 对每段实际做的那一步。调用方切段前已经对全文做过 protectFileReferences，
+  // 这里不能再套一次：它遇到不成对的反引号时不幂等，会让量出来的长度比真正发出去的短。
+  return markdownToTelegramHTML(s).length;
 }
 
 export function splitTelegramChunks(text, maxLen = 4000, { measure = telegramHTMLLength, limit = TG_MESSAGE_LIMIT } = {}) {
