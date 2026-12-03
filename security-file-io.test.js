@@ -166,7 +166,7 @@ describe("发文件：群聊只发工作目录与收文件目录之内的文件"
     return { root, work, files, home, paths, cleanup: () => rmSync(root, { recursive: true, force: true }) };
   }
 
-  async function send(fx, capturedFiles, { chatType, chatId = chatType === "private" ? 42 : -100123, workDir = fx.work } = {}) {
+  async function send(fx, capturedFiles, { chatType, chatId = chatType === "private" ? 42 : -100123, workDir = fx.work, homeDir } = {}) {
     const sent = [];
     const logs = [];
     await sendCapturedOutputs({
@@ -178,6 +178,7 @@ describe("发文件：群聊只发工作目录与收文件目录之内的文件"
       capturedFiles,
       fileDir: fx.files,
       home: fx.home,
+      ...(homeDir !== undefined ? { homeDir } : {}),
       sendPhoto: async (_c, _b, name) => sent.push(name),
       sendDocument: async (_c, _b, name) => sent.push(name),
       logger: { log: (m) => logs.push(m), error() {} },
@@ -270,6 +271,80 @@ describe("发文件：群聊只发工作目录与收文件目录之内的文件"
       // 不给类型、chatId 为正数也按私聊
       const r2 = await send(fx, [{ filePath: fx.paths.outside, source: "a" }], { chatType: undefined, chatId: 42 });
       expect(r2.sent).toEqual(["secret.json"]);
+    } finally { fx.cleanup(); }
+  });
+});
+
+describe("发文件：群聊里工作目录是家目录或根目录时不算允许范围", () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require("fs");
+  const { tmpdir } = require("os");
+
+  function fixture() {
+    const root = mkdtempSync(join(tmpdir(), "tg-relay-home-"));
+    const home = join(root, "home");
+    const project = join(home, "proj");
+    const files = join(root, "bridge", "files");
+    for (const d of [project, files]) mkdirSync(d, { recursive: true });
+    const inHome = join(home, "notes.md");
+    const inProject = join(project, "out.pdf");
+    writeFileSync(inHome, "x");
+    writeFileSync(inProject, "x");
+    return { home, project, files, inHome, inProject, cleanup: () => rmSync(root, { recursive: true, force: true }) };
+  }
+
+  async function send(fx, capturedFiles, { chatType = "supergroup", chatId = chatType === "private" ? 42 : -100123, workDir }) {
+    const sent = [];
+    await sendCapturedOutputs({
+      chatId, chatType, workDir, homeDir: fx.home, home: fx.home,
+      resultSuccess: true, capturedImages: [], capturedFiles, fileDir: fx.files,
+      sendPhoto: async (_c, _b, name) => sent.push(name),
+      sendDocument: async (_c, _b, name) => sent.push(name),
+      logger: { log() {}, error() {} },
+      sleepMs: 0,
+    });
+    return sent;
+  }
+
+  test("群聊：工作目录就是家目录时，家目录下的文件不发", async () => {
+    const fx = fixture();
+    try {
+      const sent = await send(fx, [
+        { filePath: fx.inHome, source: "text_scan" },
+        { filePath: "~/proj/out.pdf", source: "Write" },
+      ], { workDir: fx.home });
+      expect(sent).toEqual([]);
+    } finally { fx.cleanup(); }
+  });
+
+  test("群聊：工作目录是根目录时不发", async () => {
+    const fx = fixture();
+    try {
+      const sent = await send(fx, [{ filePath: fx.inProject, source: "text_scan" }], { chatType: "group", workDir: "/" });
+      expect(sent).toEqual([]);
+    } finally { fx.cleanup(); }
+  });
+
+  test("群聊：工作目录是家目录下的子目录时，子目录内的照发、子目录外的不发", async () => {
+    const fx = fixture();
+    try {
+      const sent = await send(fx, [
+        { filePath: fx.inProject, source: "text_scan" },
+        { filePath: fx.inHome, source: "text_scan" },
+      ], { workDir: fx.project });
+      expect(sent).toEqual(["out.pdf"]);
+    } finally { fx.cleanup(); }
+  });
+
+  test("私聊：工作目录是家目录或根目录都不影响，照发", async () => {
+    const fx = fixture();
+    try {
+      for (const workDir of [fx.home, "/"]) {
+        const sent = await send(fx, [
+          { filePath: fx.inHome, source: "text_scan" },
+          { filePath: fx.inProject, source: "text_scan" },
+        ], { chatType: "private", workDir });
+        expect(sent).toEqual(["notes.md", "out.pdf"]);
+      }
     } finally { fx.cleanup(); }
   });
 });

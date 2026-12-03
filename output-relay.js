@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, realpathSync } from "fs";
-import { basename, isAbsolute, relative, sep } from "path";
+import { homedir } from "os";
+import { basename, isAbsolute, parse, relative, sep } from "path";
 
 const SENDABLE_EXTS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".docx", ".xlsx", ".csv", ".html", ".svg"]);
 const IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
@@ -114,13 +115,19 @@ export async function sendCapturedOutputs({
   readFile = readFileSync,
   basenameFn = basename,
   realpath = realpathSync,
+  homeDir = homedir(),
   sleepMs = 300,
 }) {
   // 群聊判别：优先用明确的聊天类型，拿不到才退到 chatId 为负数
   const isGroup = chatType ? chatType === "group" || chatType === "supergroup" : Number(chatId) < 0;
-  const allowedRoots = isGroup
-    ? [fileDir, workDir].map((d) => realOrNull(d, realpath)).filter(Boolean)
-    : null;
+  let allowedRoots = null;
+  if (isGroup) {
+    // 工作目录取真实路径后是家目录或文件系统根目录时，范围太宽，不算；这时群聊只认 FILE_DIR
+    const realWork = realOrNull(workDir, realpath);
+    const realHome = realOrNull(homeDir, realpath);
+    const tooBroad = realWork && (realWork === realHome || realWork === parse(realWork).root);
+    allowedRoots = [realOrNull(fileDir, realpath), tooBroad ? null : realWork].filter(Boolean);
+  }
   let skippedOutOfScope = 0;
   if (capturedImages.length > 0 || capturedFiles.length > 0) {
     logger.log(`[Bridge] 输出回传: ${capturedImages.length} 张图片${imageFloodSuppressed ? " (防刷已触发，部分跳过)" : ""}, ${capturedFiles.length} 个文件`);
