@@ -39,7 +39,7 @@ telegram-ai-bridge 的 agent 是**人 + bot + IM 上下文**打包在一起的�
 | `idempotency_key`      | string  | 是   | 格式同 `message_id`，消费方用它做去重 |
 | `correlation_id`       | string? | 否   | 可选，把一个逻辑会话的多轮关联起来 |
 | `timestamp`            | string  | 是   | 发送方创建时刻，ISO-8601 UTC |
-| `ttl_seconds`          | number  | 否   | 默认 `300`，信封在 `timestamp + ttl_seconds` 后过期 |
+| `ttl_seconds`          | number  | 否   | 默认 `300`，上限 `300`，信封在 `timestamp + ttl_seconds` 后过期；比当前时间超前 60 秒以上的 timestamp 拒收 |
 | `sender`               | string  | 是   | Bot 身份：`claude` / `codex` / `gemini` / 自定义 |
 | `sender_username`      | string  | 否   | TG bot username（不带 `@`），用于 UI 显示 |
 | `chat_id`              | number  | 是   | Telegram chat ID。**必须 `< 0`（群聊）才会投递——DM 在上游就被拒绝** |
@@ -102,7 +102,7 @@ telegram-ai-bridge 的 agent 是**人 + bot + IM 上下文**打包在一起的�
 | 400         | `{"status": "error", "message": "..."}`                      | JSON 解析错误 |
 | 500         | `{"status": "error", "message": "..."}`                      | Handler 抛异常 |
 
-验证器错误码：`INVALID_VERSION`、`MISSING_FIELD`、`EXPIRED`、`GENERATION_LIMIT`、`PAYLOAD_TOO_LARGE`。
+验证器错误码：`INVALID_VERSION`、`MISSING_FIELD`、`EXPIRED`、`INVALID_FIELD`、`GENERATION_LIMIT`、`PAYLOAD_TOO_LARGE`。
 
 ## 5. 防环层
 

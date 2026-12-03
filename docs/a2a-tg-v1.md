@@ -39,7 +39,7 @@ One A2A-TG message is one JSON object with the following fields. Source of truth
 | `idempotency_key`      | string  | yes      | Same format as `message_id`; consumers dedupe on this |
 | `correlation_id`       | string? | no       | Optional; groups related turns in one logical conversation |
 | `timestamp`            | string  | yes      | ISO-8601 UTC, creation time at the sender |
-| `ttl_seconds`          | number  | no       | Default `300`. Envelope expires `timestamp + ttl_seconds` |
+| `ttl_seconds`          | number  | no       | Default `300`, max `300`. Envelope expires `timestamp + ttl_seconds`; timestamps more than 60 s in the future are rejected |
 | `sender`               | string  | yes      | Bot identity: `claude` / `codex` / `gemini` / custom |
 | `sender_username`      | string  | no       | Telegram bot username (without `@`), for UI display |
 | `chat_id`              | number  | yes      | Telegram chat ID. **Must be `< 0` (group) for delivery — DMs are rejected upstream** |
@@ -102,7 +102,7 @@ This field has **no equivalent in official A2A**. It is the single most importan
 | 400         | `{"status": "error", "message": "..."}`                      | JSON parse error |
 | 500         | `{"status": "error", "message": "..."}`                      | Handler threw |
 
-Error codes emitted by the validator: `INVALID_VERSION`, `MISSING_FIELD`, `EXPIRED`, `GENERATION_LIMIT`, `PAYLOAD_TOO_LARGE`.
+Error codes emitted by the validator: `INVALID_VERSION`, `MISSING_FIELD`, `EXPIRED`, `INVALID_FIELD`, `GENERATION_LIMIT`, `PAYLOAD_TOO_LARGE`.
 
 ## 5. Safety layers
 

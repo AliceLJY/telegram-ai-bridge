@@ -55,9 +55,9 @@ describe("validateEnvelope", () => {
     expect(validateEnvelope(env({ generation: 0.5 }))?.code).toBe("GENERATION_LIMIT");
   });
 
-  // 疑似 bug：ttl_seconds 和 timestamp 都由发送方给，没有上限，也不挡未来时间，
+  // 曾经的 bug（已修）：ttl_seconds 和 timestamp 都由发送方给，没有上限，也不挡未来时间，
   // 一个包可以永不过期（重放窗口无限长）。
-  test.failing("远未来的时间戳、超大的 ttl 应当拒收", () => {
+  test("远未来的时间戳、超大的 ttl 应当拒收", () => {
     expect(validateEnvelope(env({ timestamp: new Date(Date.now() + 365 * 86400_000).toISOString() }))).not.toBeNull();
     expect(validateEnvelope(env({ ttl_seconds: 10 ** 12 }))).not.toBeNull();
   });

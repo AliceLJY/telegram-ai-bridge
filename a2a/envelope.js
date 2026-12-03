@@ -20,6 +20,10 @@ export const ACCEPTED_PROTOCOL_VERSIONS = [
   ...LEGACY_PROTOCOL_VERSIONS,
 ];
 
+// 入站 envelope 的 ttl 上限（与 IdempotencyStore 的 300s 去重窗口一致）和允许的时钟偏差
+export const MAX_TTL_SECONDS = 300;
+export const MAX_CLOCK_SKEW_MS = 60_000;
+
 // 已打过 deprecation 日志的旧 tag 集合，避免同一 tag 刷屏。
 const warnedLegacyVersions = new Set();
 
@@ -94,7 +98,16 @@ export function validateEnvelope(envelope, config = {}) {
   if (isNaN(envelopeTime)) {
     return { code: "MISSING_FIELD", message: "Invalid timestamp format" };
   }
-  if (envelopeTime + (envelope.ttl_seconds || 300) * 1000 <= Date.now()) {
+  // timestamp 和 ttl_seconds 都由发送方给：不收远未来的时间戳、不收超过去重窗口的 ttl，
+  // 否则一个包可以永不过期，重放窗口无限长（IdempotencyStore 只记 300s）
+  if (envelopeTime > Date.now() + MAX_CLOCK_SKEW_MS) {
+    return { code: "INVALID_FIELD", message: "Envelope timestamp is in the future" };
+  }
+  const ttlSeconds = envelope.ttl_seconds || 300;
+  if (typeof ttlSeconds !== "number" || ttlSeconds > MAX_TTL_SECONDS) {
+    return { code: "INVALID_FIELD", message: `ttl_seconds must be a number <= ${MAX_TTL_SECONDS}` };
+  }
+  if (envelopeTime + ttlSeconds * 1000 <= Date.now()) {
     return { code: "EXPIRED", message: "Envelope TTL has expired" };
   }
 
