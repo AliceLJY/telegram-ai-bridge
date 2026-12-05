@@ -686,7 +686,7 @@ GitHub Actions 会在每次 push 和 pull request 上运行同一套测试。
 |------|------|
 | [recallnest](https://github.com/AliceLJY/recallnest) | MCP 记忆工作台（LanceDB + Jina v5） |
 | content-publisher *(private)* | AI 配图 + 排版 + 微信公众号发布 |
-| [openclaw-tunnel](https://github.com/AliceLJY/openclaw-tunnel) | Docker ↔ 宿主机 CLI 桥接（/cc /codex） |
+| [openclaw-tunnel](https://github.com/AliceLJY/openclaw-tunnel) | Docker ↔ 宿主机 CLI 桥接（/cc /codex）*（2026-09 已退役，仓库已归档）* |
 | [digital-clone-skill](https://github.com/AliceLJY/digital-clone-skill) | 从语料数据构建数字分身 |
 | [claude-code-studio](https://github.com/AliceLJY/claude-code-studio) | Claude Code 多会话协作平台 |
 | cc-empire *(private)* | Claude Code 完整工作流脚手架 |
